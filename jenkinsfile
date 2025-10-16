@@ -1,0 +1,71 @@
+pipeline {
+  agent any
+
+  environment {
+    NODE_ENV = 'ci'
+  }
+
+  tools {
+    // optional nodejs tool if configured in Jenkins global tool config
+    // nodejs "NodeJS_16"
+  }
+
+  stages {
+    stage('Checkout') {
+      steps {
+        checkout scm
+      }
+    }
+
+    stage('Install') {
+      steps {
+        sh 'npm ci'
+      }
+    }
+
+    stage('Lint (optional)') {
+      steps {
+        sh 'npm run lint || true'
+      }
+    }
+
+    stage('Test') {
+      steps {
+        sh 'npm test'
+      }
+      post {
+        always {
+          // publish test results
+          junit 'reports/junit.xml'
+        }
+      }
+    }
+
+    stage('Build & Package') {
+      steps {
+        sh 'npm run build'
+        // create zip artifact
+        sh 'zip -r artifact.zip build || true'
+      }
+    }
+
+    stage('Archive') {
+      steps {
+        archiveArtifacts artifacts: 'artifact.zip, build/**', fingerprint: true
+      }
+    }
+  }
+
+  post {
+    success {
+      echo 'Build succeeded'
+      // optionally notify Slack or send email here
+    }
+    failure {
+      echo 'Build failed'
+    }
+    always {
+      cleanWs()
+    }
+  }
+}
